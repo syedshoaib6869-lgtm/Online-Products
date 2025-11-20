@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Offline Beauty Shop</title>
+  <style>
+    :root{--accent:#e76f51;--muted:#6c757d;--bg:#f7f7f7}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; margin:0;background:var(--bg);color:#222}
+    header{background:white;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+    header h1{margin:0;font-size:18px}
+    .container{max-width:1000px;margin:22px auto;padding:0 16px}
+    .card{background:white;border-radius:10px;padding:16px;box-shadow:0 6px 20px rgba(0,0,0,.04);}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .product{padding:12px;border-radius:8px;border:1px solid #eee}
+    .product img{width:100%;height:140px;object-fit:cover;border-radius:6px}
+    .price{font-weight:700;color:var(--accent)}
+    .muted{color:var(--muted);font-size:13px}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;background:var(--accent);color:white;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+    .topbar{display:flex;gap:8px;align-items:center}
+    .auth-forms{display:flex;gap:12px}
+    input,select,textarea{padding:8px;border-radius:8px;border:1px solid #ddd;width:100%}
+    form{max-width:420px}
+    .row{display:flex;gap:8px}
+    .cart-list{list-style:none;padding:0;margin:0}
+    .cart-item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed #eee}
+    footer{margin-top:30px;text-align:center;color:var(--muted);font-size:13px}
+    .hidden{display:none}
+    .notice{padding:8px;border-radius:6px;background:#eff9f3;color:#0b6b3a}
+    @media(max-width:600px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Offline Beauty Shop</h1>
+    <div class="topbar">
+      <div id="welcome" class="muted">Not signed in</div>
+      <button id="btn-open-login" class="btn ghost">Sign in / Register</button>
+      <button id="btn-open-cart" class="btn">Cart (<span id="cart-count">0</span>)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="main-area">
+      <div class="card">
+        <h2>Products</h2>
+        <p class="muted">Browse and add items to your cart. This site runs fully offline in your browser.</p>
+        <div id="products" class="grid"></div>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="card">
+        <h3>About this demo</h3>
+        <p class="muted">This is an offline demo. Users & products are stored locally in your browser's <code>localStorage</code>. No network required. For real payments you will need a payment gateway (not available offline).</p>
+      </div>
+    </div>
+
+    <!-- Login / Register Modal (simple toggle) -->
+    <div id="auth-modal" class="card hidden" style="margin-top:16px">
+      <h3 id="auth-title">Sign In</h3>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <form id="login-form">
+          <label>Username</label>
+          <input id="login-username" required />
+          <label>Password</label>
+          <input id="login-password" type="password" required />
+          <div style="height:8px"></div>
+          <button class="btn" type="submit">Sign in</button>
+        </form>
+
+        <form id="register-form">
+          <label>New username</label>
+          <input id="reg-username" required />
+          <label>New password</label>
+          <input id="reg-password" type="password" required />
+          <label>Display name</label>
+          <input id="reg-display" placeholder="e.g. Sana Khan" />
+          <div style="height:8px"></div>
+          <button class="btn" type="submit">Register</button>
+        </form>
+      </div>
+      <div style="height:8px"></div>
+      <button id="close-auth" class="btn ghost">Close</button>
+    </div>
+
+    <!-- Cart area -->
+    <div id="cart-modal" class="card hidden" style="margin-top:16px">
+      <h3>Your Cart</h3>
+      <ul id="cart-list" class="cart-list"></ul>
+      <div style="height:8px"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Total:</strong> <span id="cart-total">₹0</span></div>
+        <div>
+          <button id="btn-clear-cart" class="btn ghost">Clear</button>
+          <button id="btn-checkout" class="btn">Checkout</button>
+        </div>
+      </div>
+      <div style="height:8px"></div>
+      <button id="close-cart" class="btn ghost">Close</button>
+    </div>
+
+    <!-- Admin: add product -->
+    <div id="admin-panel" class="card hidden" style="margin-top:16px">
+      <h3>Admin: Add product</h3>
+      <form id="add-product-form">
+        <label>Title</label>
+        <input id="p-title" required />
+        <label>Price (in ₹)</label>
+        <input id="p-price" type="number" required />
+        <label>Image URL (or leave blank for placeholder)</label>
+        <input id="p-img" />
+        <label>Description</label>
+        <textarea id="p-desc"></textarea>
+        <div style="height:8px"></div>
+        <button class="btn" type="submit">Add product</button>
+      </form>
+      <div style="height:8px"></div>
+      <button id="close-admin" class="btn ghost">Close</button>
+    </div>
+
+    <footer>
+      <small>Offline demo • Save this file as <code>index.html</code> and open in a modern browser.</small>
+    </footer>
+  </main>
+
+<script>
+// ---------- Simple offline shop using localStorage ----------
+// Data keys
+const KEY_USERS = 'obs_users_v1'
+const KEY_PRODUCTS = 'obs_products_v1'
+const KEY_CART = 'obs_cart_v1'
+const KEY_SESSION = 'obs_session_v1'
+
+// Utility: hex from buffer
+function bufToHex(buffer){
+  return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2,'0')).join('')
+}
+// Hash password using SHA-256 (Web Crypto)
+async function hashPw(pw){
+  const enc = new TextEncoder().encode(pw)
+  const digest = await crypto.subtle.digest('SHA-256', enc)
+  return bufToHex(digest)
+}
+
+// Storage helpers
+function loadJSON(key, fallback){
+  try{ const v = localStorage.getItem(key); return v? JSON.parse(v): fallback }
+  catch(e){return fallback}
+}
+function saveJSON(key, obj){ localStorage.setItem(key, JSON.stringify(obj)) }
+
+// Seed initial data if not present
+function seed(){
+  if(!localStorage.getItem(KEY_PRODUCTS)){
+    const demoProducts = [
+      {id:1,title:'Hydrating Face Cream', price:499, img:'https://images.unsplash.com/photo-1580518340763-5d4c3f16f6f6?auto=format&fit=crop&w=800&q=60', desc:'Lightweight cream for daily hydration.'},
+      {id:2,title:'Matte Lipstick - Red', price:349, img:'https://images.unsplash.com/photo-1544006659-f0b21884ce1d?auto=format&fit=crop&w=800&q=60', desc:'Long lasting matte finish.'},
+      {id:3,title:'Volume Mascara', price:299, img:'https://images.unsplash.com/photo-158538acl1?auto=format&fit=crop&w=800&q=60', desc:'For voluminous lashes.'}
+    ];
+    saveJSON(KEY_PRODUCTS, demoProducts)
+  }
+  if(!localStorage.getItem(KEY_USERS)){
+    // create default admin user (password: admin123) — hashed
+    hashPw('admin123').then(h=>{
+      const users = [{username:'admin',display:'Admin',passwordHash:h,isAdmin:true}]
+      saveJSON(KEY_USERS, users)
+    })
+  }
+}
+
+// App state
+let products = loadJSON(KEY_PRODUCTS, [])
+let users = loadJSON(KEY_USERS, [])
+let cart = loadJSON(KEY_CART, {}) // cart: {username: {productId:qty,...}} or anonymous
+let session = loadJSON(KEY_SESSION, {user:null})
+
+// DOM refs
+const productsEl = document.getElementById('products')
+const cartCountEl = document.getElementById('cart-count')
+const welcomeEl = document.getElementById('welcome')
+
+// modals
+const authModal = document.getElementById('auth-modal')
+const cartModal = document.getElementById('cart-modal')
+const adminPanel = document.getElementById('admin-panel')
+
+// init
+seed()
+// reload from storage after possible async seed
+setTimeout(()=>{
+  products = loadJSON(KEY_PRODUCTS, [])
+  users = loadJSON(KEY_USERS, [])
+  cart = loadJSON(KEY_CART, {})
+  session = loadJSON(KEY_SESSION, {user:null})
+  renderProducts(); renderSession(); renderCartCount();
+},300)
+
+// Render product cards
+function renderProducts(){
+  productsEl.innerHTML = ''
+  products.forEach(p=>{
+    const div = document.createElement('div'); div.className='product'
+    div.innerHTML = `
+      <img src="${p.img || 'https://via.placeholder.com/400x300?text=Product'}" alt="${p.title}" />
+      <h4>${p.title}</h4>
+      <div class="muted">${p.desc || ''}</div>
+      <div style="height:8px"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="price">₹${p.price}</div>
+        <div>
+          <button class="btn" data-id="${p.id}">Add</button>
+        </div>
+      </div>
+    `
+    productsEl.appendChild(div)
+  })
+  // attach add handlers
+  productsEl.querySelectorAll('button[data-id]').forEach(btn=>btn.addEventListener('click',()=>{
+    const id = Number(btn.dataset.id); addToCart(id); renderCartCount();
+  }))
+}
+
+// Cart functions
+function getActiveCart(){
+  const user = session.user || 'guest'
+  if(!cart[user]) cart[user] = {}
+  return cart[user]
+}
+function addToCart(productId, qty=1){
+  const c = getActiveCart()
+  c[productId] = (c[productId]||0)+qty
+  saveJSON(KEY_CART, cart)
+  showNotice('Added to cart')
+}
+function removeFromCart(productId){
+  const c = getActiveCart()
+  delete c[productId]
+  saveJSON(KEY_CART, cart); renderCart(); renderCartCount()
+}
+function clearCart(){
+  const user = session.user || 'guest'
+  cart[user] = {}
+  saveJSON(KEY_CART, cart)
+  renderCart(); renderCartCount()
+}
+function cartCount(){
+  const c = getActiveCart(); return Object.values(c).reduce((s,n)=>s+n,0)
+}
+function cartTotal(){
+  const c = getActiveCart(); let t=0
+  for(const pid in c){ const p = products.find(x=>x.id==pid); if(p) t += p.price * c[pid] }
+  return t
+}
+
+// Render small cart UI
+function renderCartCount(){ cartCountEl.textContent = cartCount() }
+
+// Render cart modal
+function renderCart(){
+  const list = document.getElementById('cart-list'); list.innerHTML=''
+  const c = getActiveCart()
+  const keys = Object.keys(c)
+  if(keys.length===0){ list.innerHTML = '<li class="muted">Cart is empty</li>'; document.getElementById('cart-total').textContent='₹0'; return }
+  keys.forEach(pid=>{
+    const p = products.find(x=>x.id==pid)
+    if(!p) return
+    const li = document.createElement('li'); li.className='cart-item'
+    li.innerHTML = `<div style="flex:1"><strong>${p.title}</strong><div class="muted">₹${p.price} × ${c[pid]}</div></div><div><button class="btn ghost" data-rm="${p.id}">Remove</button></div>`
+    list.appendChild(li)
+  })
+  list.querySelectorAll('button[data-rm]').forEach(b=>b.addEventListener('click',e=>{ removeFromCart(Number(b.dataset.rm)) }))
+  document.getElementById('cart-total').textContent = '₹'+cartTotal()
+}
+
+// Session & auth
+function renderSession(){
+  if(session.user){
+    welcomeEl.textContent = `Hi, ${session.display || session.user}`
+    document.getElementById('btn-open-login').textContent = 'Sign out'
+    // show admin panel if admin
+    if(session.isAdmin) adminPanel.classList.remove('hidden')
+    else adminPanel.classList.add('hidden')
+  } else {
+    welcomeEl.textContent = 'Not signed in'
+    document.getElementById('btn-open-login').textContent = 'Sign in / Register'
+    adminPanel.classList.add('hidden')
+  }
+}
+
+// Event handlers
+document.getElementById('btn-open-login').addEventListener('click',()=>{
+  if(session.user){ // sign out
+    session = {user:null}; saveJSON(KEY_SESSION, session); renderSession(); showNotice('Signed out')
+  } else { authModal.classList.toggle('hidden'); }
+})
+
+// login form
+document.getElementById('login-form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const u = document.getElementById('login-username').value.trim()
+  const pw = document.getElementById('login-password').value
+  const user = users.find(x=>x.username===u)
+  if(!user){ showNotice('User not found. Please register.'); return }
+  const h = await hashPw(pw)
+  if(h === user.passwordHash){
+    session = {user: user.username, display: user.display || user.username, isAdmin: !!user.isAdmin}
+    saveJSON(KEY_SESSION, session); authModal.classList.add('hidden'); renderSession(); showNotice('Signed in')
+  } else showNotice('Wrong password')
+})
+
+// register
+document.getElementById('register-form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const u = document.getElementById('reg-username').value.trim()
+  const pw = document.getElementById('reg-password').value
+  const display = document.getElementById('reg-display').value.trim() || u
+  if(users.find(x=>x.username===u)){ showNotice('Username already taken'); return }
+  const h = await hashPw(pw)
+  const nu = {username:u,display, passwordHash:h, isAdmin:false}
+  users.push(nu); saveJSON(KEY_USERS, users)
+  session = {user:u, display, isAdmin:false}; saveJSON(KEY_SESSION, session); showNotice('Registered and signed in'); renderSession(); authModal.classList.add('hidden')
+})
+
+// close auth
+document.getElementById('close-auth').addEventListener('click',()=>authModal.classList.add('hidden'))
+
+// cart modal open/close
+document.getElementById('btn-open-cart').addEventListener('click',()=>{ cartModal.classList.toggle('hidden'); renderCart() })
+document.getElementById('close-cart').addEventListener('click',()=>cartModal.classList.add('hidden'))
+
+// clear & checkout
+document.getElementById('btn-clear-cart').addEventListener('click',()=>{ clearCart(); showNotice('Cart cleared') })
+document.getElementById('btn-checkout').addEventListener('click',()=>{
+  if(!session.user){ showNotice('Please sign in to checkout'); return }
+  // simulate order
+  const order = {user:session.user, items:getActiveCart(), total:cartTotal(), date:new Date().toISOString()}
+  // save orders per-user
+  const ordersKey = 'obs_orders_v1'
+  const orders = loadJSON(ordersKey, [])
+  orders.push(order); saveJSON(ordersKey, orders)
+  clearCart(); showNotice('Order placed (simulated). Orders stored locally.')
+})
+
+// Admin open
+document.getElementById('close-admin').addEventListener('click',()=>adminPanel.classList.add('hidden'))
+
+// Add product form
+document.getElementById('add-product-form').addEventListener('submit',(e)=>{
+  e.preventDefault();
+  if(!session.isAdmin){ showNotice('Only admin can add products'); return }
+  const title = document.getElementById('p-title').value.trim()
+  const price = Number(document.getElementById('p-price').value)
+  const img = document.getElementById('p-img').value.trim()
+  const desc = document.getElementById('p-desc').value.trim()
+  const id = products.length? Math.max(...products.map(p=>p.id))+1:1
+  products.push({id,title,price,img,desc}); saveJSON(KEY_PRODUCTS, products); renderProducts(); showNotice('Product added')
+})
+
+// Simple notice
+let noticeTO
+function showNotice(text){
+  clearTimeout(noticeTO)
+  const n = document.createElement('div'); n.className='notice'; n.textContent=text
+  document.body.appendChild(n)
+  n.style.position='fixed'; n.style.right='16px'; n.style.top='74px'; n.style.zIndex=9999
+  noticeTO = setTimeout(()=>{ n.remove() },2500)
+}
+
+// small UI: if admin session, show admin panel button
+// create a quick button in header to open admin panel when session.isAdmin
+const adminBtn = document.createElement('button'); adminBtn.className='btn ghost'; adminBtn.textContent='Admin'; adminBtn.style.display='none'
+adminBtn.addEventListener('click',()=>{ adminPanel.classList.toggle('hidden') })
+document.querySelector('header .topbar').appendChild(adminBtn)
+
+// watch session changes to toggle admin button
+setInterval(()=>{
+  const s = loadJSON(KEY_SESSION, {user:null})
+  adminBtn.style.display = (s && s.isAdmin)? 'inline-block': 'none'
+},600)
+
+// Helpful: open admin panel automatically if admin signed in on load
+if(session.isAdmin) adminPanel.classList.remove('hidden')
+
+</script>
+</body>
+</html>
